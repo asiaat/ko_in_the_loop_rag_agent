@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAgent } from "@copilotkit/react-core/v2";
 import { CopilotChat } from "@copilotkit/react-ui";
 
@@ -20,6 +20,24 @@ import { ChunksPanel } from "@/components/ChunksPanel";
 export default function RAGAgentPage() {
   // THE KEY HOOK - demonstrates agent.state reading
   const { agent } = useAgent({ agentId: "rag_agent" });
+  const [indexedDocs, setIndexedDocs] = useState<any[]>([]);
+
+  // Fetch indexed documents from the backend
+  useEffect(() => {
+    const fetchDocs = async () => {
+      try {
+        const response = await fetch("http://localhost:8000/api/documents");
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        setIndexedDocs(data.documents || []);
+      } catch (err) {
+        console.error("Failed to fetch indexed documents:", err);
+      }
+    };
+    fetchDocs();
+  }, []);
 
   // Merge agent state with defaults to ensure all fields exist
   const rawState = agent.state as Partial<RAGState> | null;
@@ -104,6 +122,7 @@ export default function RAGAgentPage() {
           currentQuery={state.current_query?.query}
           searchConfig={state.search_config}
           messageCount={messages.length}
+          indexedDocs={indexedDocs}
           onApprovalChange={handleApprovalChange}
           onSelectAll={handleSelectAll}
           onDeselectAll={handleDeselectAll}

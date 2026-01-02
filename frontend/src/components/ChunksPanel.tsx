@@ -20,6 +20,7 @@ interface ChunksPanelProps {
   currentQuery?: string;
   searchConfig: SearchConfig;
   messageCount?: number;
+  indexedDocs?: any[]; // New prop
   onApprovalChange: (chunkId: string, approved: boolean) => void;
   onSelectAll: () => void;
   onDeselectAll: () => void;
@@ -34,6 +35,7 @@ export function ChunksPanel({
   currentQuery,
   searchConfig,
   messageCount = 0,
+  indexedDocs = [], // New prop
   onApprovalChange,
   onSelectAll,
   onDeselectAll,
@@ -140,10 +142,31 @@ export function ChunksPanel({
                 <p className="text-lg font-medium mb-2 text-slate-400">
                   No chunks retrieved yet
                 </p>
-                <p className="text-sm text-center max-w-md text-slate-500">
-                  Ask the assistant to search for information and the retrieved
-                  sources will appear here for your review.
-                </p>
+                <div className="text-sm text-center max-w-md text-slate-500 space-y-4">
+                  <p>
+                    Ask the assistant to search for information and the retrieved
+                    sources will appear here for your review.
+                  </p>
+                  
+                  {indexedDocs.length > 0 && (
+                    <div className="mt-8 pt-8 border-t border-slate-800">
+                      <p className="text-xs uppercase tracking-widest text-slate-600 mb-4 font-semibold">
+                        Indexed Knowledge Base
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {indexedDocs.map((doc) => (
+                          <div 
+                            key={doc.id}
+                            className="px-3 py-1.5 bg-slate-800/50 rounded-full border border-slate-700/50 text-slate-400 text-xs flex items-center gap-2"
+                          >
+                            <div className="w-1.5 h-1.5 rounded-full bg-green-500/50"></div>
+                            {doc.title}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <>
