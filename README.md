@@ -26,7 +26,40 @@ git clone https://github.com/coleam00/human-in-the-loop-rag-agent.git
 cd human-in-the-loop-rag-agent
 ```
 
-### 2. Setup Backend
+### 2. Setup Backend (Dockerized)
+
+The easiest way to run the backend and database is using Docker Compose.
+
+Ensure you have a `.env` file in the project root:
+```env
+# Database Configuration
+DATABASE_URL=postgresql://user:password@db:5432/rag_db
+
+# LLM Configuration
+LLM_PROVIDER=openai
+LLM_API_KEY=sk-your-openai-key
+LLM_MODEL=gpt-4o-mini
+LLM_BASE_URL=https://api.openai.com/v1
+EMBEDDING_MODEL=text-embedding-3-small
+```
+
+Then start the containers:
+```bash
+# Build and start services in the background
+docker compose up -d --build
+
+# View logs
+docker compose logs -f agent
+
+# Stop services
+docker compose down
+```
+
+The database will automatically initialize with the correct schema and `pgvector` extension.
+
+### 2b. Setup Backend (Manual/Local)
+
+If you prefer to run things manually:
 
 ```bash
 cd agent
