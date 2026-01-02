@@ -18,6 +18,7 @@ export interface RetrievedChunk {
   document_source: string;
   chunk_index: number;  // 1-based index within the document (e.g., Chunk 2 of Document A)
   approved: boolean;
+  source_type?: "kb" | "web";
 }
 
 /**

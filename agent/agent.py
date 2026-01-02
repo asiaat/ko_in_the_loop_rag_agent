@@ -16,7 +16,7 @@ from dependencies import AgentDependencies
 from prompts import MAIN_SYSTEM_PROMPT
 from providers import get_llm_model
 from state import RAGState, RetrievedChunk, SearchQuery
-from tools import get_chunk_count, hybrid_search, semantic_search
+from tools import get_chunk_count, hybrid_search, semantic_search, web_search
 
 logger = structlog.get_logger(__name__)
 
@@ -207,6 +207,90 @@ async def search_knowledge_base(
 
         return ToolReturn(
             return_value=f"Search failed: {str(e)}",
+            metadata=[
+                StateSnapshotEvent(
+                    type=EventType.STATE_SNAPSHOT,
+                    snapshot=state.model_dump(),
+                ),
+            ],
+        )
+
+
+@rag_agent.tool
+async def search_the_web(
+    ctx: RunContext[StateDeps[RAGState]],
+    query: str,
+) -> ToolReturn:
+    """Search the web for up-to-date information.
+
+    WHEN TO USE: Use this when the knowledge base doesn't have the answer or
+    when the user asks for the latest news/information that wouldn't be in 
+    the static documents.
+
+    Args:
+        ctx: Agent runtime context with state dependencies.
+        query: The search query text.
+
+    Returns:
+        ToolReturn with web search results and state snapshot for UI sync.
+    """
+    state = ctx.deps.state
+    state.is_searching = True
+    state.error_message = None
+
+    try:
+        agent_deps = AgentDependencies()
+        await agent_deps.initialize()
+
+        logger.info("web_search.started", query=query)
+        results = await web_search(agent_deps, query)
+
+        if results and "error" in results[0]:
+            raise ValueError(results[0]["error"])
+
+        # Convert web results to RetrievedChunk format
+        web_chunks = [
+            RetrievedChunk(
+                chunk_id=f"web-{i}",
+                document_id=f"web-doc-{i}",
+                content=r["content"],
+                similarity=r["score"],
+                metadata={
+                    "url": r["url"],
+                    "engine": r.get("engine", "web")
+                },
+                document_title=r["title"],
+                document_source=r["url"],
+                source_type="web",
+                approved=False
+            )
+            for i, r in enumerate(results)
+        ]
+
+        # Combine with existing chunks or replace? Let's append for now but mark them
+        state.retrieved_chunks.extend(web_chunks)
+        state.is_searching = False
+        state.awaiting_approval = True
+
+        await agent_deps.cleanup()
+
+        message = f"Found {len(web_chunks)} web results. They are marked as 'Web' in the UI."
+        
+        return ToolReturn(
+            return_value=message,
+            metadata=[
+                StateSnapshotEvent(
+                    type=EventType.STATE_SNAPSHOT,
+                    snapshot=state.model_dump(),
+                ),
+            ],
+        )
+
+    except Exception as e:
+        state.is_searching = False
+        state.error_message = str(e)
+        return ToolReturn(
+            return_value=f"Web search failed: {str(e)}",
             metadata=[
                 StateSnapshotEvent(
                     type=EventType.STATE_SNAPSHOT,

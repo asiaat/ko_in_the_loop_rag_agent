@@ -32,6 +32,9 @@ class RetrievedChunk(BaseModel):
     approved: bool = Field(
         default=False, description="Whether this chunk has been approved by the user"
     )
+    source_type: str = Field(
+        default="kb", description="Source type: 'kb' (knowledge base) or 'web' (web search)"
+    )
 
 
 class SearchQuery(BaseModel):

@@ -66,6 +66,15 @@ export function ChunkCard({
                   Approved
                 </span>
               )}
+              <span 
+                className={`text-xs px-2 py-1 rounded-full ${
+                  chunk.source_type === 'web' 
+                    ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' 
+                    : 'bg-slate-700/50 text-slate-400 border border-slate-600/30'
+                }`}
+              >
+                {chunk.source_type === 'web' ? '🌐 Web' : '📚 Library'}
+              </span>
             </div>
             <h3 className="font-medium text-slate-100">
               Chunk {chunk.chunk_index}: {chunk.document_title}

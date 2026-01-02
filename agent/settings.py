@@ -75,6 +75,11 @@ class Settings(BaseSettings):
         default=1536, description="Embedding vector dimension"
     )
 
+    # Web Search Configuration
+    tavily_api_key: str | None = Field(
+        default=None, description="API key for Tavily search"
+    )
+
 
 def load_settings() -> Settings:
     """Load settings with proper error handling."""

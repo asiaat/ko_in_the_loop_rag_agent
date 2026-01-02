@@ -1,7 +1,9 @@
 """Search tools for the Interactive RAG Agent."""
 
 import json
+import httpx
 from typing import Any
+from duckduckgo_search import DDGS
 
 from pydantic import BaseModel, Field
 
@@ -164,3 +166,75 @@ async def get_chunk_count(deps: AgentDependencies) -> int:
     async with deps.db_pool.acquire() as conn:
         count = await conn.fetchval("SELECT COUNT(*) FROM chunks")
         return count or 0
+
+
+async def web_search(
+    deps: AgentDependencies,
+    query: str,
+    max_results: int = 5,
+) -> list[dict[str, Any]]:
+    """Perform a web search using Tavily API if available, otherwise fallback to DuckDuckGo.
+
+    Args:
+        deps: Agent dependencies with settings.
+        query: Search query text.
+        max_results: Maximum number of results to return.
+
+    Returns:
+        List of web search results.
+    """
+    assert deps.settings is not None
+    api_key = deps.settings.tavily_api_key
+
+    if api_key:
+        try:
+            url = "https://api.tavily.com/search"
+            payload = {
+                "api_key": api_key,
+                "query": query,
+                "search_depth": "basic",
+                "include_images": False,
+                "include_answer": False,
+                "include_raw_content": False,
+                "max_results": max_results,
+            }
+
+            async with httpx.AsyncClient() as client:
+                response = await client.post(url, json=payload, timeout=10.0)
+                response.raise_for_status()
+                data = response.json()
+                
+            results = data.get("results", [])
+            
+            return [
+                {
+                    "title": r.get("title", "Web Result"),
+                    "url": r.get("url"),
+                    "content": r.get("content"),
+                    "score": r.get("score", 0.0),
+                    "source_type": "web",
+                    "engine": "tavily"
+                }
+                for r in results
+            ]
+        except Exception as e:
+            # If Tavily fails, fallback to DDG
+            pass
+
+    # Fallback to DuckDuckGo
+    try:
+        results = []
+        with DDGS() as ddgs:
+            ddg_results = ddgs.text(query, max_results=max_results)
+            for r in ddg_results:
+                results.append({
+                    "title": r.get("title", "Web Result"),
+                    "url": r.get("href"),
+                    "content": r.get("body"),
+                    "score": 0.5,  # DDG doesn't provide scores, use neutral 0.5
+                    "source_type": "web",
+                    "engine": "duckduckgo"
+                })
+        return results
+    except Exception as e:
+        return [{"error": f"Web search failed (DDG): {str(e)}"}]

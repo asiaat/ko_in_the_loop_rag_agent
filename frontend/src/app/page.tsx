@@ -26,14 +26,26 @@ export default function RAGAgentPage() {
   useEffect(() => {
     const fetchDocs = async () => {
       try {
-        const response = await fetch("http://localhost:8000/api/documents");
+        // Use relative path to avoid CORS issues if proxied, or localhost if direct
+        const response = await fetch("/api/documents");
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
         const data = await response.json();
         setIndexedDocs(data.documents || []);
       } catch (err) {
-        console.error("Failed to fetch indexed documents:", err);
+        // Fallback to absolute URL if relative fails
+        try {
+          const response = await fetch("http://localhost:8000/api/documents");
+          if (response.ok) {
+            const data = await response.json();
+            setIndexedDocs(data.documents || []);
+            return;
+          }
+        } catch (innerErr) {
+          console.error("Failed to fetch indexed documents (absolute):", innerErr);
+        }
+        console.error("Failed to fetch indexed documents (relative):", err);
       }
     };
     fetchDocs();
